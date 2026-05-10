@@ -1,33 +1,86 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
+import { Tabs } from "expo-router";
+import React from "react";
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import {
+  House,
+  UserRound,
+} from "lucide-react-native";
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
+
+        tabBarActiveTintColor: "#2E7BFF",
+        tabBarInactiveTintColor: "#6B7280",
+
+        tabBarStyle: {
+          backgroundColor: "#111113",
+
+          borderTopWidth: 1,
+          borderTopColor: "rgba(255,255,255,0.06)",
+
+          height: 72,
+
+          paddingTop: 10,
+          paddingBottom: 10,
+
+          position: "absolute",
+
+          marginHorizontal: 20,
+          marginBottom: 20,
+
+          borderRadius: 24,
+
+          shadowColor: "#000",
+          shadowOffset: {
+            width: 0,
+            height: 10,
+          },
+          shadowOpacity: 0.3,
+          shadowRadius: 20,
+
+          elevation: 10,
+        },
+
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
+
+          marginTop: 4,
+
+          letterSpacing: 0.3,
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          title: "Tracker",
+
+          tabBarIcon: ({ color, focused }) => (
+            <House
+              color={color}
+              size={focused ? 24 : 22}
+              strokeWidth={2.2}
+            />
+          ),
         }}
       />
+
       <Tabs.Screen
-        name="explore"
+        name="profiles"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: "Profiles",
+
+          tabBarIcon: ({ color, focused }) => (
+            <UserRound
+              color={color}
+              size={focused ? 24 : 22}
+              strokeWidth={2.2}
+            />
+          ),
         }}
       />
     </Tabs>

@@ -1,98 +1,303 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+} from "react-native";
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
+import { useEffect, useMemo, useState } from "react";
+
+import Card from "@/components/card";
+
+import CFData from "@/services/codeforces";
+import CCData from "@/services/codechef";
+import LCData from "@/services/leetcode";
+
+import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+type Contest = {
+  id: string;
+  platform: string;
+  title: string;
+  startTime: number;
+  duration?: number;
+  url?: string;
+};
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+async function requestNotificationPermission() {
+  const { status } =
+    await Notifications.requestPermissionsAsync();
+
+  if (status !== "granted") {
+    alert("Notification permission denied");
+  }
+}
+
+async function scheduleContestNotifications(
+  contests: Contest[]
+) {
+  const stored = await AsyncStorage.getItem(
+    "scheduledContestIds"
+  );
+
+  let scheduledIds: string[] = stored
+    ? JSON.parse(stored)
+    : [];
+
+  for (const contest of contests) {
+
+    if (scheduledIds.includes(contest.id)) {
+      continue;
+    }
+
+    const contestStart = contest.startTime;
+
+    const notifications = [
+      {
+        title: "Contest Tomorrow 🚀",
+        body: `${contest.title} starts in 24 hours`,
+        time: contestStart - 24 * 60 * 60 * 1000,
+      },
+
+      {
+        title: "Contest Soon ⏰",
+        body: `${contest.title} starts in 30 minutes`,
+        time: contestStart - 30 * 60 * 1000,
+      },
+
+      {
+        title: "Contest Started 🔥",
+        body: `${contest.title} has started`,
+        time: contestStart,
+      },
+    ];
+
+    for (const notif of notifications) {
+
+  
+      if (notif.time < Date.now()) {
+        continue;
+      }
+
+      await Notifications.scheduleNotificationAsync({
+  content: {
+    title: notif.title,
+    body: notif.body,
+  },
+
+  trigger: {
+    type: Notifications.SchedulableTriggerInputTypes.DATE,
+    date: new Date(notif.time),
+  },
+});
+    }
+
+    scheduledIds.push(contest.id);
+  }
+
+  await AsyncStorage.setItem(
+    "scheduledContestIds",
+    JSON.stringify(scheduledIds)
+  );
+}
+
+export default function Index() {
+  const [cf, setCf] = useState<Contest[]>([]);
+  const [cc, setCc] = useState<Contest[]>([]);
+  const [lc, setLc] = useState<Contest[]>([]);
+
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+
+    async function getData() {
+
+      try {
+
+        await requestNotificationPermission();
+
+        const cfd = await CFData();
+        setCf(cfd);
+
+        const ccd = await CCData();
+        setCc(ccd);
+
+        const lcd = await LCData();
+        setLc(lcd);
+
+        const allContests = [
+          ...cfd,
+          ...ccd,
+          ...lcd,
+        ];
+
+        await scheduleContestNotifications(
+          allContests
+        );
+
+      } catch (err) {
+        console.log(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    getData();
+
+    const interval = setInterval(() => {
+      getData();
+    }, 15 * 60 * 1000);
+
+    return () => clearInterval(interval);
+
+  }, []);
+
+  const contests = useMemo(() => {
+    return [...cf, ...cc, ...lc].sort(
+      (a, b) => a.startTime - b.startTime
+    );
+  }, [cf, cc, lc]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.loaderContainer}>
+        <ActivityIndicator
+          size="large"
+          color="#4285F4"
         />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+      </SafeAreaView>
+    );
+  }
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  return (
+    <SafeAreaView style={styles.container}>
+
+      <View style={styles.header}>
+        <Text style={styles.logoText}>
+          CP Tracker
+        </Text>
+      </View>
+
+      <View style={styles.contest}>
+        <Text style={styles.heading}>
+          Upcoming Contests
+        </Text>
+
+        <View style={styles.filter}>
+          <Text style={styles.filterText}>
+            FILTER
+          </Text>
+        </View>
+      </View>
+
+      <FlatList
+        data={contests}
+        keyExtractor={(item) => item.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+        renderItem={({ item }) => (
+          <Card
+            platform={item.platform}
+            title={item.title}
+            startTime={item.startTime}
+          />
+        )}
+      />
+
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: "#0D0D0F",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+
+  loaderContainer: {
+    flex: 1,
+
+    justifyContent: "center",
+    alignItems: "center",
+
+    backgroundColor: "#0D0D0F",
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+
+  logoText: {
+    color: "#fff",
+
+    fontSize: 22,
+    fontWeight: "700",
+
+    letterSpacing: 0.5,
+  },
+
+  contest: {
+    marginTop: 28,
+
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  heading: {
+    color: "#fff",
+
+    fontSize: 36,
+    fontWeight: "700",
+
+    width: "65%",
+
+    lineHeight: 42,
+
+    letterSpacing: -1,
+  },
+
+  filter: {
+    borderWidth: 1,
+    borderColor: "#2E7BFF",
+
+    backgroundColor: "rgba(66,133,244,0.08)",
+
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+
+    borderRadius: 30,
+  },
+
+  filterText: {
+    color: "#4285F4",
+
+    fontWeight: "700",
+
+    letterSpacing: 1,
+
+    fontSize: 12,
+  },
+
+  scroll: {
+    paddingTop: 18,
+    paddingBottom: 140,
   },
 });
